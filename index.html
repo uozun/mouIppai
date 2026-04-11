@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>酔い度・行動パフォーマンス診断</title>
+    <style>
+        :root {
+            --bg: #0d0d0d;
+            --card: #1a1a1a;
+            --primary: #00d4ff;
+            --red: #ff4d4d;
+            --green: #2ecc71;
+            --text: #ffffff;
+            --text-dim: #a0a0a0;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        body { 
+            background-color: var(--bg); color: var(--text); 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+            overflow-x: hidden; width: 100%;
+        }
+
+        #app { width: 100%; max-width: 480px; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .screen { display: none; flex-direction: column; gap: 15px; width: 100%; }
+        .screen.active { display: flex; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        h1 { font-size: 1.5rem; text-align: center; color: var(--primary); }
+        .desc { font-size: 0.9rem; text-align: center; color: var(--text-dim); line-height: 1.5; }
+
+        .btn {
+            background: #222; color: #fff; border: 1px solid var(--primary); padding: 18px; border-radius: 12px;
+            font-size: 1.1rem; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        .btn:active { background: var(--primary); color: #000; }
+        .btn-sec { color: #888; border-color: #444; }
+
+        /* Timer UI */
+        #curfew-timer-wrap {
+            position: sticky; top: 0; width: 100%; background: #000; padding: 10px; border-bottom: 2px solid var(--primary);
+            display: flex; justify-content: space-between; align-items: center; z-index: 1000;
+        }
+        #timer-display { font-size: 1.8rem; font-weight: 900; color: var(--primary); font-family: monospace; }
+        #p-bar { position: absolute; bottom: -2px; left: 0; height: 4px; background: var(--primary); width: 0%; transition: width 0.3s; }
+
+        /* Test Modules */
+        #canvas-wrap { width: 100%; height: 240px; background: #000; border-radius: 10px; border: 1px solid #333; touch-action: none; position: relative; }
+        canvas { width: 100%; height: 100%; display: block; }
+
+        .math-q { font-size: 2rem; font-weight: 900; text-align: center; margin: 10px 0; }
+        .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .pad .btn { padding: 12px; font-size: 1.4rem; }
+
+        #r-box { width: 100%; height: 200px; border-radius: 20px; background: #222; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; cursor: pointer; border: 1px dashed var(--primary); }
+        #r-box.go { background: var(--green); color: #000; font-weight: 900; border-style: solid; }
+
+        .typing-q { background: var(--card); padding: 15px; border-radius: 10px; border: 1px solid #333; font-size: 1.1rem; font-weight: bold; text-align: center; }
+        .typing-ans { font-size: 1.3rem; color: var(--primary); min-height: 2rem; border-bottom: 2px solid var(--primary); margin: 10px 0; text-align: center; }
+        .keyboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+        .keyboard .btn { padding: 10px; font-size: 0.9rem; border-radius: 5px; border-color: #444; }
+
+        /* Result Visualization */
+        .wife-img-container { 
+            width: 100%; background: #fff; border-radius: 20px 20px 0 0; overflow: hidden; 
+            display: flex; justify-content: center; align-items: center; min-height: 250px;
+        }
+        .wife-img { width: 100%; height: auto; display: none; }
+        .wife-img.active { display: block; }
+        .wife-placeholder { color: #000; font-weight: bold; text-align: center; padding: 20px; }
+
+        .wife-comment-area {
+            background: #fff; color: #000; padding: 15px; border-radius: 0 0 20px 20px;
+            margin-bottom: 10px; font-weight: bold; font-size: 1.1rem; text-align: center;
+        }
+
+        .res-card { background: var(--card); padding: 15px; border-radius: 15px; border: 1px solid #333; margin-top: 10px; }
+        .comp-row { border-top: 1px solid #333; padding: 12px 0; text-align: left; }
+        .comp-label { font-size: 0.75rem; font-weight: bold; color: var(--primary); margin-bottom: 4px; display: block; }
+        .comp-val { font-size: 0.9rem; line-height: 1.5; }
+        .val-now { color: var(--red); }
+        .val-after { color: var(--green); }
+    </style>
+</head>
+<body>
+
+<div id="curfew-timer-wrap">
+    <div style="font-size:0.6rem">PERFORMANCE TEST LIMIT:</div>
+    <div id="timer-display">40.00</div>
+    <div id="p-bar"></div>
+</div>
+
+<div id="app">
+    <!-- 0: Start -->
+    <div id="s0" class="screen active">
+        <div style="margin-top: 30px;">
+            <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:6px; padding-left:4px;">嫁</div>
+            <div style="display:flex; align-items:flex-end; gap:8px;">
+                <div style="background:#fff; color:#000; padding:14px 18px; border-radius:18px 18px 18px 4px; font-size:1.15rem; font-weight:bold; line-height:1.6; max-width:80%;">
+                    今日は何時に帰ってくるの？
+                </div>
+                <div style="font-size:0.65rem; color:var(--text-dim); white-space:nowrap; padding-bottom:4px;">既読</div>
+            </div>
+        </div>
+
+        <div style="margin-top:60px; display:flex; flex-direction:column; gap:10px;">
+            <button class="btn" onclick="startGame()">とりあえず帰ります</button>
+            <div style="font-size:0.7rem; color:#555; text-align:center;">帰宅前に能力診断（40秒）</div>
+        </div>
+    </div>
+
+    <!-- 1: Trace -->
+    <div id="s1" class="screen">
+        <h1>1. 平衡感覚テスト</h1>
+        <p class="desc">点線を正確になぞってください</p>
+        <div id="canvas-wrap"><canvas id="cvs"></canvas></div>
+        <div id="t-msg" style="text-align:center; min-height:1.2rem; font-weight:bold; color:var(--primary)"></div>
+        <button id="n1" class="btn" style="display:none" onclick="go(2)">次へ進む</button>
+    </div>
+
+    <!-- 2: Math -->
+    <div id="s2" class="screen">
+        <h1>2. 論理思考テスト</h1>
+        <p class="desc">お勘定の計算を正しく行えますか？</p>
+        <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:15px; border:1px solid #333;">
+            <div class="math-q" id="mq">-- − --</div>
+            <div id="ma" style="text-align:center; font-size:2rem; height:2.5rem; color:var(--primary); font-weight:900;"></div>
+        </div>
+        <div class="pad">
+            <button class="btn" onclick="inM(1)">1</button><button class="btn" onclick="inM(2)">2</button><button class="btn" onclick="inM(3)">3</button>
+            <button class="btn" onclick="inM(4)">4</button><button class="btn" onclick="inM(5)">5</button><button class="btn" onclick="inM(6)">6</button>
+            <button class="btn" onclick="inM(7)">7</button><button class="btn" onclick="inM(8)">8</button><button class="btn" onclick="inM(9)">9</button>
+            <button class="btn" onclick="inM('C')">C</button><button class="btn" onclick="inM(0)">0</button><button class="btn" style="border-color:var(--green)" onclick="subM()">OK</button>
+        </div>
+    </div>
+
+    <!-- 3: Reaction -->
+    <div id="s3" class="screen">
+        <h1>3. 反射神経テスト</h1>
+        <p class="desc">画面が緑に変わったら即タップ！</p>
+        <div id="r-box" onclick="tapR()">待機中...</div>
+        <button id="n3" class="btn" style="display:none" onclick="go(4)">次へ進む</button>
+    </div>
+
+    <!-- 4: Typing -->
+    <div id="s4" class="screen">
+        <h1>4. 認知正確性テスト</h1>
+        <p class="desc">指示された文章を正確に入力してください</p>
+        <div class="typing-q" id="tq">--</div>
+        <div class="typing-ans" id="ta"></div>
+        <div class="keyboard" id="tkb"></div>
+        <button class="btn btn-sec" style="margin-top:10px;" onclick="document.getElementById('ta').innerText=''">リセット</button>
+    </div>
+
+    <!-- 5: Results -->
+    <div id="s5" class="screen">
+        <h1 id="res-title">診断結果</h1>
+        <div class="wife-img-container">
+            <img id="wife-img" class="wife-img" src="" alt="嫁のリアクション">
+            <div id="wife-placeholder" class="wife-placeholder">分析完了</div>
+        </div>
+        <div class="wife-comment-area" id="wife-comment">--</div>
+        
+        <div class="res-card">
+            <div style="font-size:0.8rem; color:var(--primary); text-align:center;">現在のパフォーマンス</div>
+            <div style="font-size:2.5rem; font-weight:900; text-align:center;" id="total">RANK ?</div>
+        </div>
+
+        <div class="res-card">
+            <div class="comp-row">
+                <span class="comp-label">🚨 現在の状態（性能）</span>
+                <div class="comp-val val-now" id="cap-now">--</div>
+            </div>
+            <div class="comp-row">
+                <span class="comp-label">💧 水分補給後の改善予測</span>
+                <div class="comp-val val-after" id="cap-after">--</div>
+            </div>
+        </div>
+        <button class="btn btn-sec" onclick="fullReset()">もう一度テストする</button>
+    </div>
+</div>
+
+<script>
+    let cur = 0, scores = { t:0, m:0, r:0, s:0 };
+    let globalTimer, globalStartTime, timeLeft = 40.00;
+    let isGameOver = false;
+    let mCorrectCount = 0, mTotalCount = 0;
+
+    function startGame() {
+        isGameOver = false; scores = { t:0, m:0, r:0, s:0 };
+        timeLeft = 40.00; globalStartTime = Date.now();
+        if (globalTimer) clearInterval(globalTimer);
+        globalTimer = setInterval(updateGlobalTimer, 50);
+        go(1);
+    }
+
+    function updateGlobalTimer() {
+        if (isGameOver) return;
+        timeLeft = 40.00 - (Date.now() - globalStartTime) / 1000;
+        if (timeLeft <= 0) { timeLeft = 0; isGameOver = true; clearInterval(globalTimer); forceGameOver(); }
+        document.getElementById('timer-display').innerText = timeLeft.toFixed(2);
+    }
+
+    function forceGameOver() { scores = { t:0, m:0, r:0, s:0 }; go(5); document.getElementById('res-title').innerText = "診断：門限オーバー"; }
+
+    function go(n) {
+        if (document.getElementById('s'+cur)) document.getElementById('s'+cur).classList.remove('active');
+        cur = n;
+        if (document.getElementById('s'+n)) document.getElementById('s'+n).classList.add('active');
+        if (document.getElementById('p-bar')) document.getElementById('p-bar').style.width = (n/5)*100 + '%';
+        if(n===1) initT(); if(n===2) initM(); if(n===3) initR(); if(n===4) initTK();
+        if(n===5) { if(globalTimer) clearInterval(globalTimer); calc(); }
+    }
+
+    function fullReset() { if(globalTimer) clearInterval(globalTimer); document.getElementById('n1').style.display='none'; document.getElementById('n3').style.display='none'; go(0); }
+
+    // --- 1. Trace ---
+    let cvs, ctx, drawing=false, pts=[], target=[];
+    function initT() {
+        cvs=document.getElementById('cvs'); ctx=cvs.getContext('2d');
+        const rect = cvs.parentNode.getBoundingClientRect();
+        cvs.width=rect.width; cvs.height=rect.height;
+        target=[]; for(let i=0; i<50; i++) target.push({x:(i/50)*cvs.width, y:cvs.height/2+Math.sin(i*0.4)*70});
+        pts = []; drawT();
+        const getPos = (e) => {
+            const r = cvs.getBoundingClientRect();
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: cx - r.left, y: cy - r.top };
+        };
+        cvs.onmousedown = cvs.ontouchstart = (e) => { if(isGameOver) return; const p = getPos(e); if(p.x < 70) { drawing=true; pts=[p]; } };
+        window.onmousemove = window.ontouchmove = (e) => { if(!drawing || isGameOver) return; if(e.cancelable) e.preventDefault(); const p = getPos(e); pts.push(p); drawT(); if(p.x > cvs.width - 30) end(); };
+        window.onmouseup = window.ontouchend = end;
+        function end() { if(!drawing) return; drawing=false; let err=0; pts.forEach(p=>{ const ti = Math.floor((p.x/cvs.width)*50); if(target[ti]) err += Math.abs(p.y-target[ti].y); }); scores.t = Math.max(0, 100 - (err/Math.max(1,pts.length)*4)); document.getElementById('n1').style.display='block'; }
+    }
+    function drawT() {
+        ctx.clearRect(0,0,cvs.width,cvs.height);
+        ctx.strokeStyle='#222'; ctx.lineWidth=18; ctx.setLineDash([12,12]); ctx.beginPath(); ctx.moveTo(target[0].x,target[0].y); target.forEach(p=>ctx.lineTo(p.x,p.y)); ctx.stroke(); ctx.setLineDash([]);
+        if(pts.length>1){ ctx.strokeStyle='#00d4ff'; ctx.lineWidth=6; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y); pts.forEach(p=>ctx.lineTo(p.x,p.y)); ctx.stroke(); }
+    }
+
+    // --- 2. Math ---
+    let mAns, curAns='';
+    function initM(){ mCorrectCount=0; mTotalCount=0; nextM(); }
+    function nextM() {
+        const total = Math.floor(Math.random()*20000)+15000;
+        const cost = Math.floor(Math.random()*8000)+3000;
+        document.getElementById('mq').innerText = total.toLocaleString() + " − " + cost.toLocaleString();
+        mAns = total - cost; curAns = ''; document.getElementById('ma').innerText='';
+    }
+    function inM(v){ if(v==='C') curAns=''; else if(curAns.length<6) curAns+=v; document.getElementById('ma').innerText = curAns; }
+    function subM(){ mTotalCount++; if(parseInt(curAns)===mAns) mCorrectCount++; if(mTotalCount >= 2){ scores.m = (mCorrectCount/2)*100; go(3); } else nextM(); }
+
+    // --- 3. Reaction ---
+    let rStart, rTimer;
+    function initR(){
+        const b=document.getElementById('r-box'); b.classList.remove('go'); b.innerText='待機中...';
+        rTimer=setTimeout(()=>{ if(isGameOver) return; b.classList.add('go'); b.innerText='今だ！'; rStart=Date.now(); }, Math.random()*2500+1800);
+    }
+    function tapR(){ const b=document.getElementById('r-box'); if(b.classList.contains('go')){ const diff=Date.now()-rStart; scores.r=Math.max(0, 100-(diff-220)/4.5); document.getElementById('n3').style.display='block'; b.classList.remove('go'); b.innerText='計測完了'; } else { clearTimeout(rTimer); initR(); } }
+
+    // --- 4. Typing ---
+    const excuses = ["残業で遅くなりました", "飲み会は断れなかった", "電車を乗り過ごした", "財布を忘れて戻った"];
+    let targetExc;
+    function initTK() {
+        targetExc = excuses[Math.floor(Math.random()*excuses.length)];
+        document.getElementById('tq').innerText = targetExc;
+        document.getElementById('ta').innerText = "";
+        const chars = targetExc.split("");
+        const dummy = ["酒", "酔", "嘘", "家", "愛", "肉"];
+        const fullChars = [...chars, ...dummy.slice(0, 2)].sort(() => Math.random() - 0.5);
+        const kb = document.getElementById('tkb');
+        kb.innerHTML = "";
+        fullChars.forEach(c => {
+            const b = document.createElement('button');
+            b.className = "btn"; b.innerText = c;
+            b.onclick = () => { if(isGameOver) return; document.getElementById('ta').innerText += c; checkTK(); };
+            kb.appendChild(b);
+        });
+    }
+    function checkTK() {
+        const curTxt = document.getElementById('ta').innerText;
+        if (curTxt === targetExc) { scores.s = 100; go(5); }
+        else if (curTxt.length >= targetExc.length) { scores.s = 20; go(5); }
+    }
+
+    // --- 5. Results ---
+    function calc(){
+        const total = isGameOver ? 0 : Math.round((scores.t+scores.m+scores.r+scores.s)/4);
+        let r, f, c, n, a;
+        if(total >= 90) { r="S"; f="char/S.png"; c="「あら、早かったわね。お茶淹れる？」"; n="性能低下なし。完璧に制御されています。"; a="水を200ml飲めば、明朝もスッキリ目覚められます。"; }
+        else if(total >= 70) { r="A"; f="char/A.png"; c="「……なんかお酒の匂いしない？」"; n="注意力が散漫です。精密な作業は避けましょう。"; a="水を1.5L飲んでください。1時間で正常な判断力が戻ります。"; }
+        else if(total >= 45) { r="B"; f="char/B.png"; c="「ちょっとアンタ！何時だと思てんの！？」"; n="認知・運動能力が著しく低下中。玄関での失態に注意。"; a="水を3.5L飲み、速やかに就寝してください。無理な会話は禁物。"; }
+        else if(total >= 20) { r="C"; f="char/C.png"; c="「……二度とその敷居を跨ぐな」"; n="生存の危機。吕律も計算も崩壊しています。"; a="水を7L飲み、土下座の姿勢で脳を冷却してください。"; }
+        else { r="D"; f="char/D.png"; c="「（ガチャッ……チェーンをかける音）」"; n="人間としての機能が停止。もはやATM以下の認識です。"; a="水を25L飲んで人間をやり直してください。今夜は公園が住処です。"; }
+        document.getElementById('total').innerText = "RANK " + r;
+        const img = document.getElementById('wife-img');
+        img.src = f;
+        img.onload = () => { img.classList.add('active'); document.getElementById('wife-placeholder').style.display='none'; };
+        img.onerror = () => { img.classList.remove('active'); document.getElementById('wife-placeholder').style.display='block'; };
+        document.getElementById('wife-comment').innerText = c;
+        document.getElementById('cap-now').innerText = n;
+        document.getElementById('cap-after').innerText = a;
+    }
+</script>
+</body>
+</html>
